@@ -1,4 +1,4 @@
-<div align="center">
+div align="center">
 
 # astrbot_plugin_browser
 
@@ -32,8 +32,7 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 > - 不能接受 cookies 明文落盘、单实例几百 MB 内存
 > - 需要稳定性承诺或合规审计
 >
-> **原作者账号已注销**，原仓库 `github.com/Zhalslar/astrbot_plugin_browser` 现在返回 404。
-> 也就是说**没有「更稳的原版」可以退回了**——要么用这个，要么另找替代方案。
+> 上游项目已不可访问，不存在可回退的原版。
 
 ## 适合谁 / 不适合谁
 
@@ -54,7 +53,7 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 - 36 条指令调用路径无异常
 - 16 个 LLM 工具（含坐标点击、按键、标签页、前进、截图回传）
 
-**以下完全没验证过，踩到算你运气不好**：
+**以下完全未经验证**：
 
 - 真实 AstrBot 的消息分发与参数注入
 - `browser_screenshot` 的图片能否真正送达多模态模型
@@ -333,8 +332,8 @@ python tests/regression.py
 ## 致谢
 
 - 本仓库：[qhyj4869/astrbot_plugin_browser](https://github.com/qhyj4869/astrbot_plugin_browser)
-- 原作者：Zhalslar（GitHub 账号已注销，`users/Zhalslar` 亦返回 404）
-- 原仓库：`https://github.com/Zhalslar/astrbot_plugin_browser` —— **已 404，无法访问**
-- 原始许可：MIT，`Copyright (c) 2025 Zhalslar`（按 MIT 要求保留，不可移除）
+- 原作者：Zhalslar
+- 原仓库：<https://github.com/Zhalslar/astrbot_plugin_browser>（已不可访问）
+- 原始许可：MIT · Copyright (c) 2025 Zhalslar
 
-> 本仓库基于上述 MIT 项目大幅改造。**如果它在你手上炸了，那是我改的部分的问题，不是原作者的锅。**
+> 本仓库基于上述 MIT 项目改造。使用中遇到的问题均属本仓库改动所致，与原作者无关。
