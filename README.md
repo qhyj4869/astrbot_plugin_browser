@@ -1,4 +1,4 @@
-div align="center">
+<div align="center">
 
 # astrbot_plugin_browser
 
@@ -19,10 +19,10 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 >
 > **它是怎么变成屎山的：**
 >
-> - 3.5k 行 Python 是「边测边堆」出来的，前后重构过三轮，仍有已知缺陷（下面全部列出）
+> - 3.8k 行 Python 是「边测边堆」出来的，前后重构过三轮，仍有已知缺陷（下面全部列出）
 > - **从未在真实 AstrBot 对话链路里端到端验证过**——所有验证都是脚本直接调库，
 >   「唤醒词 → 过滤器 → 参数注入 → LLM function calling」这一层至今空白
-> - 只有 **16 项回归测试**，覆盖率不到一半；firefox / webkit 内核一行都没测
+> - 只有 **25 项回归测试**，覆盖率不到一半；firefox / webkit 内核一行都没测
 > - 作者**不提供支持、不承诺修复、不保证向后兼容**，可能随时弃坑
 >
 > **如果你符合下面任何一条，请关掉这个页面：**
@@ -51,7 +51,7 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 - 配置代理后能正常创建上下文
 - 并发回收不会销毁正在使用的会话
 - 36 条指令调用路径无异常
-- 16 个 LLM 工具（含坐标点击、按键、标签页、前进、截图回传）
+- 19 个 LLM 工具（含坐标点击、按键、标签页、等待、下载、截图回传）
 
 **以下完全未经验证**：
 
@@ -66,8 +66,6 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 | 严重度 | 问题 | 影响 |
 | --- | --- | --- |
 | 🔴 | 真实对话链路未验证 | 可能装上就没反应，或工具根本不触发 |
-| 🟡 | 收藏夹名含空格会拆错 | `/添加收藏 我的 网站 url` 名称会变成「我的」 |
-| 🟡 | 大收藏夹图片过高 | 60 条 → 1800×7784、约 1 MB，部分聊天平台显示异常 |
 | 🟡 | `BrowserSession.lock` 定义了但从未使用 | 同一会话并发操作顺序不可控（不会崩，但可能串页） |
 | 🟡 | firefox / webkit 未测 | 切换内核可能直接报错 |
 | 🟢 | 内存保护依赖 `psutil` | 缺失时「内存超阈值回收」静默失效 |
@@ -76,7 +74,7 @@ _✨ AstrBot 浏览器对接插件 · 个人自用改造版 ✨_
 
 ## 它到底能干什么
 
-让 bot 在后台操控一个**真实浏览器**：每个聊天会话独立上下文与 cookies，每个动作回传一张截图；同时把这些能力封装成 16 个工具，让大模型能自己上网。
+让 bot 在后台操控一个**真实浏览器**：每个聊天会话独立上下文与 cookies，每个动作回传一张截图；同时把这些能力封装成 19 个工具，让大模型能自己上网。
 
 内核由 [Playwright](https://playwright.dev/) 驱动，理论支持 chromium / firefox / webkit（**只测过 chromium**）。
 
@@ -182,11 +180,11 @@ python -m playwright install chromium
 
 | 指令 | 别名 | 说明 |
 | --- | --- | --- |
-| `/下载 <网址>` | | 用带 cookies 的上下文下载并回传 |
+| `/下载 <网址>` | | 用带 cookies 的上下文下载并回传（图片发图片，其它发文件） |
 | `/刻度查看 开\|关` | `/刻度` | 开关截图刻度 |
 | `/浏览器帮助` | `/帮助` | 指令速查 |
 
-## LLM 工具（16 个）
+## LLM 工具（19 个）
 
 | 工具 | 作用 | 返回 |
 | --- | --- | --- |
@@ -206,14 +204,17 @@ python -m playwright install chromium
 | `browser_tabs` | 列出标签页 | 文本 |
 | `browser_switch_tab` | 切换标签页 | 文本 |
 | `browser_screenshot` | 截取当前页面 | **图片** |
+| `browser_wait` | 等元素出现 / 等加载状态 | 文本 |
+| `browser_new_tab` | 新建标签页 | 文本 |
+| `browser_download` | 用带 cookies 的上下文下载文件 | 文本 |
 
 要点：
 
-- 15 个文本工具靠 DOM 抽取工作，**纯文本模型即可**
+- 18 个文本工具靠 DOM 抽取工作，**纯文本模型即可**
 - `browser_screenshot` 通过 `CallToolResult` + `ImageContent` 回传图片，
   **只有多模态模型才能真的看到**；纯文本模型只会收到一段缓存路径说明
 
-## 配置项（21 项）
+## 配置项（22 项）
 
 | 字段 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -232,6 +233,7 @@ python -m playwright install chromium
 | `allow_file_url` | bool | `false` | 是否允许 `file://` 读本机文件（**有泄露风险**） |
 | `screenshot_format` | string | `auto` | `auto`：文字页 PNG、图片页转 JPEG |
 | `screenshot_quality` | int | `85` | 仅 JPEG 生效 |
+| `screenshot_scale` | float | `1.0` | 截图缩放比例，调小可显著降低体积与发送耗时 |
 | `enable_overlay` | bool | `true` | 截图叠加坐标刻度 |
 | `screenshot_ttl` | int | `300` | 截图保留秒数 |
 | `hidden_wait` | int | `5` | 入场遮罩最长等待秒数 |
@@ -261,7 +263,7 @@ python -m playwright install chromium
 | `{timestamp_s}` | 秒级时间戳 |
 | `{timestamp_ms}` | 毫秒级时间戳 |
 
-> 名称里**不要带空格**，否则会被拆错（已知问题）。
+> 名称带空格时用引号包起来，例如 `/添加收藏 "我的 网站" https://example.com`。
 
 ## 数据目录
 
@@ -289,10 +291,22 @@ data/plugin_data/astrbot_plugin_browser/
 
 **但截图本身不等网络**：页面已有内容时立即截，避免轮询站点每次截图都卡几秒。
 
+## 近期改进
+
+- `/下载` 回传改成按类型分流：图片用 `Image`，其它文件用 `File`（原来一律当图片发，PDF/zip 必失败）
+- 收藏夹超过 30 条自动分页，避免生成过高的长图
+- 收藏名支持引号包裹（`"我的 网站"` / `「我的 网站」`）
+- 代理支持 `socks5://` 与 `user:pass@` 认证写法
+- 新增 `screenshot_scale`，可缩小截图降低体积
+- `overlay_cache` 增加容量上限（100 张），不再无限增长
+- 关键失败点接入 `core/health.py`，`/浏览器状态` 会显示近期异常
+- 新增 3 个工具：`browser_wait` / `browser_new_tab` / `browser_download`
+- 回归测试从 16 项扩到 25 项，并加了 GitHub Actions
+
 ## 代码结构
 
 ```
-main.py              插件入口：45 条指令 + 16 个 LLM 工具 + 内核路径
+main.py              插件入口：45 条指令 + 19 个 LLM 工具 + 内核路径
 _conf_schema.json    配置面板定义（21 项）
 core/pool.py         上下文池、LRU 回收、cookies、维护循环
 core/session.py      会话与标签页、休眠唤醒、在途请求统计
@@ -302,10 +316,10 @@ core/favorite.py     收藏夹读写
 core/render.py       收藏夹图片渲染（Pillow，2 倍像素密度）
 core/fonts.py        Noto Sans SC 可变字体按字重加载
 core/ticks_overlay.py 截图刻度叠加
-tests/regression.py  回归测试（16 项）
+tests/regression.py  回归测试（25 项）
 ```
 
-**总计约 3.5k 行 Python + 400 行测试。**
+**总计约 3.8k 行 Python + 510 行测试。**
 
 ## 开发与测试
 
@@ -317,7 +331,7 @@ python -m playwright install chromium
 python tests/regression.py
 ```
 
-覆盖 16 项：加载判定、缩放、`zoom_factor`、代理、并发回收、36 条指令、16 个工具。
+覆盖 25 项：加载判定、缩放、`zoom_factor`、代理、并发回收、36 条指令、19 个工具。
 失败会以非 0 退出码结束。
 
 **再次强调：这个测试只验证到「脚本直接调库」这一层，不代表真实对话可用。**

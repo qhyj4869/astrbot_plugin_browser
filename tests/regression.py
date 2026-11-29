@@ -68,6 +68,7 @@ CommandService = MODULES["commands"].CommandService
 FavoriteManager = MODULES["favorite"].FavoriteManager
 TickOverlay = MODULES["ticks_overlay"].TickOverlay
 ListRenderer = MODULES["render"].ListRenderer
+split_pair = MODULES["commands"].split_pair
 BrowserPlugin = MAIN.BrowserPlugin
 
 
@@ -86,7 +87,7 @@ class FakeEvent:
         return ("plain", text)
 
     def chain_result(self, chain):
-        return ("chain", len(chain))
+        return ("chain", list(chain))
 
     def image_result(self, path):
         return ("image", str(path))
@@ -368,6 +369,112 @@ async def test_tools(cfg, base) -> None:
     await pool.stop()
 
 
+async def test_improvements(cfg, base) -> None:
+    """针对近期修复的专项检查。"""
+    import threading
+    import http.server
+    import socketserver
+
+    # 1) 带空格的收藏名
+    got = split_pair('"我的 网站" https://example.com')
+    check("引号包裹的收藏名解析", got == ["我的 网站", "https://example.com"], str(got))
+    got2 = split_pair("「我的 网站」 https://example.com")
+    check("中文引号收藏名解析", got2 == ["我的 网站", "https://example.com"], str(got2))
+
+    # 2) 下载回传组件分流
+    comp_pdf = CommandService._media_component("demo.pdf")
+    comp_png = CommandService._media_component("shot.png")
+    check("非图片走 File 组件", type(comp_pdf).__name__ == "File", type(comp_pdf).__name__)
+    check("图片走 Image 组件", type(comp_png).__name__ == "Image", type(comp_png).__name__)
+
+    # 3) socks5 + 认证代理解析
+    proxied = dict(cfg)
+    proxied["proxy"] = "socks5://user:pa%40ss@127.0.0.1:1080"
+    arg = BrowserPool(proxied, base / "data")._proxy_arg() or {}
+    check(
+        "socks5 代理解析出认证信息",
+        arg.get("username") == "user"
+        and arg.get("password") == "pa@ss"
+        and arg.get("server", "").startswith("socks5://127.0.0.1:1080"),
+        str(arg),
+    )
+
+    # 4) wait_for 等元素出现
+    pool = BrowserPool(cfg, base / "data")
+    acts = BrowserActions(cfg, pool.screenshot_dir)
+    await pool.start()
+    sess = await pool.get_session("wait:1")
+    (base / "late.html").write_text(
+        '<!doctype html><meta charset="utf-8"><div id="a">已存在</div>'
+        '<script>setTimeout(()=>{const d=document.createElement("div");d.id="late";'
+        'd.textContent="迟到";document.body.appendChild(d)},1200)</script>',
+        encoding="utf-8",
+    )
+    await acts.goto(sess, (base / "late.html").as_uri())
+    ok = await acts.wait_for(sess, selector="#late", timeout=6)
+    check("wait_for 等元素出现", ok.ok, ok.message[:40])
+    miss = await acts.wait_for(sess, selector="#never", timeout=1)
+    check("wait_for 超时返回失败", not miss.ok)
+
+    # 5) 下载走 File 组件（真实 HTTP）
+    served = base / "serve"
+    served.mkdir(exist_ok=True)
+    (served / "data.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=str(served), **kwargs)
+
+        def log_message(self, *args):
+            pass
+
+    server = socketserver.TCPServer(("127.0.0.1", 0), Handler)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    cmd = CommandService(
+        cfg,
+        pool,
+        acts,
+        FavoriteManager(base / "favorite.json"),
+        TickOverlay(base / "data", PLUGIN_ROOT / "resource"),
+        base / "data",
+        renderer=ListRenderer(base / "data", PLUGIN_ROOT / "resource"),
+    )
+    event = FakeEvent()
+    await cmd.download(event, f"http://127.0.0.1:{port}/data.csv")
+    kinds = []
+    for payload in event.sent:
+        if payload[0] == "chain":
+            kinds.extend(type(c).__name__ for c in payload[1])
+    check("下载 CSV 回传 File 组件", "File" in kinds, ",".join(kinds) or "无回传")
+    server.shutdown()
+
+    # 6) 收藏夹分页（60 条 → 2 张图）
+    fav_file = base / "many.json"
+    fav_file.write_text(
+        "{" + ",".join(f'"站点{i}": "https://e.com/{i}"' for i in range(60)) + "}",
+        encoding="utf-8",
+    )
+    cmd2 = CommandService(
+        cfg,
+        pool,
+        acts,
+        FavoriteManager(fav_file),
+        TickOverlay(base / "data", PLUGIN_ROOT / "resource"),
+        base / "data",
+        renderer=ListRenderer(base / "data", PLUGIN_ROOT / "resource"),
+    )
+    event2 = FakeEvent()
+    await cmd2.fav_list(event2)
+    image_count = 0
+    for payload in event2.sent:
+        if payload[0] == "chain":
+            image_count = len(payload[1])
+    check("收藏夹超过 30 条自动分页", image_count == 2, f"{image_count} 张")
+
+    await pool.stop()
+
 async def main() -> int:
     base = pathlib.Path(tempfile.mkdtemp(prefix="browser_regression_"))
     try:
@@ -380,6 +487,7 @@ async def main() -> int:
             test_eviction(cfg, base),
             test_commands(cfg, base),
             test_tools(cfg, base),
+            test_improvements(cfg, base),
         ):
             try:
                 await coro

@@ -152,6 +152,17 @@
         },
         "default": 85
     },
+    "screenshot_scale": {
+        "description": "截图缩放比例",
+        "type": "float",
+        "hint": "1.0 为原始分辨率；调小可显著降低图片体积与发送耗时（如 0.6）",
+        "slider": {
+            "min": 0.3,
+            "max": 1,
+            "step": 0.1
+        },
+        "default": 1.0
+    },
     "enable_overlay": {
         "description": "截图叠加刻度",
         "type": "bool",

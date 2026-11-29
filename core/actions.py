@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from astrbot.api import logger
 
+from .health import Health
 from .session import BrowserSession
 
 if TYPE_CHECKING:
@@ -413,7 +414,9 @@ class BrowserActions:
             if zoom:
                 await self.set_zoom(sess, float(zoom))
             raw, ext = await self._capture(page, full_page)
+            raw, ext = self._downscale(raw, ext)
         except Exception as e:
+            Health.record("截图", e)
             return ActionResult(False, f"截图失败: {e}")
         finally:
             if prev_zoom is not None:
@@ -433,6 +436,33 @@ class BrowserActions:
         except Exception as e:
             return ActionResult(False, f"截图写入失败: {e}")
         return ActionResult(True, "", str(path))
+
+    def _downscale(self, raw: bytes, ext: str) -> tuple[bytes, str]:
+        """按 screenshot_scale 缩小截图（1.0 表示不缩放）。"""
+        try:
+            scale = float(self.config.get("screenshot_scale", 1.0) or 1.0)
+        except (TypeError, ValueError):
+            return raw, ext
+        if not 0.2 <= scale < 0.99:
+            return raw, ext
+        try:
+            import io
+
+            from PIL import Image as PILImage
+
+            with PILImage.open(io.BytesIO(raw)) as img:
+                size = (max(1, int(img.width * scale)), max(1, int(img.height * scale)))
+                resized = img.resize(size, PILImage.LANCZOS)
+            out = io.BytesIO()
+            if ext == "png":
+                resized.save(out, format="PNG")
+            else:
+                resized.convert("RGB").save(out, format="JPEG", quality=self.quality)
+                ext = "jpg"
+            return out.getvalue(), ext
+        except Exception as exc:
+            Health.record("截图缩放", exc)
+            return raw, ext
 
     # PNG 超过这个体积就改用 JPEG，避免照片类页面图片过大
     AUTO_PNG_LIMIT = 500 * 1024
@@ -820,6 +850,7 @@ class BrowserActions:
         try:
             resp = await sess.context.request.get(url, timeout=self.timeout * 1000)
         except Exception as e:
+            Health.record("下载", e)
             return ActionResult(False, f"下载失败: {e}")
         if not resp.ok:
             return ActionResult(False, f"下载失败：HTTP {resp.status}")
@@ -853,6 +884,30 @@ class BrowserActions:
             return ActionResult(False, f"按键失败: {e}")
         await asyncio.sleep(0.4)
         return ActionResult(True, f"已按下 {key}")
+
+    async def wait_for(
+        self,
+        sess: BrowserSession,
+        *,
+        selector: str | None = None,
+        timeout: float | None = None,
+        state: str | None = None,
+    ) -> ActionResult:
+        """等待元素出现，或等待页面进入指定加载状态。"""
+        page = await sess.ensure_page()
+        try:
+            seconds = float(timeout if timeout is not None else self.timeout)
+        except (TypeError, ValueError):
+            seconds = self.timeout
+        timeout_ms = int(max(0.1, min(seconds, 60.0)) * 1000)
+        try:
+            if selector:
+                await page.wait_for_selector(selector, timeout=timeout_ms)
+                return ActionResult(True, f"元素已出现：{selector}")
+            await page.wait_for_load_state(state or "load", timeout=timeout_ms)
+            return ActionResult(True, f"页面已进入 {state or 'load'} 状态")
+        except Exception as e:
+            return ActionResult(False, f"等待超时: {e}")
 
     async def tab_summary(self, sess: BrowserSession) -> str:
         """列出标签页，供指令与 LLM 工具复用。"""
@@ -921,6 +976,7 @@ _TRACKED_ACTION_NAMES = (
     "click_download",
     "press_key",
     "tab_summary",
+    "wait_for",
 )
 
 

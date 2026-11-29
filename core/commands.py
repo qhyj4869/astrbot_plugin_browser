@@ -15,17 +15,34 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from astrbot.api import logger
-from astrbot.core.message.components import Image, Plain
+from astrbot.core.message.components import File, Image, Plain
 from astrbot.core.platform import AstrMessageEvent
 
 from .actions import ActionResult, BrowserActions
 from .favorite import FavoriteManager
+from .health import Health
 from .pool import BrowserPool
 from .ticks_overlay import TickOverlay
 
 if TYPE_CHECKING:
     from .render import ListRenderer
     from .session import BrowserSession
+
+
+def split_pair(raw: str) -> list[str]:
+    """按第一个空白拆分，但支持带空格的名字。
+
+    兼容 `"我的 网站" url`、`「我的 网站」 url` 这类写法。
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return []
+    quotes = {'"': '"', "'": "'", "「": "」", "“": "”"}
+    head = raw[0]
+    if head in quotes and quotes[head] in raw[1:]:
+        end = raw.index(quotes[head], 1)
+        return [raw[1:end].strip(), raw[end + 1 :].strip()]
+    return raw.split(maxsplit=1)
 
 
 class CommandService:
@@ -200,6 +217,7 @@ class CommandService:
         ]
         for s in stats["sessions"]:
             lines.append(f"  · {s['key']}  标签页 {s['tabs']}  闲置 {s['idle']}s")
+        lines.append(Health.summary())
         await self._send(event, "\n".join(lines))
 
     async def clear_shots(self, event: AstrMessageEvent) -> None:
@@ -327,7 +345,7 @@ class CommandService:
 
     async def fill_sel(self, event: AstrMessageEvent) -> None:
         raw = self.raw_args(event, "填充表单", "填表").strip()
-        parts = raw.split(maxsplit=1)
+        parts = split_pair(raw)
         if len(parts) < 2:
             await self._send(
                 event,
@@ -523,6 +541,17 @@ class CommandService:
             title = tab.url
         await self._reply(event, ActionResult(True, f"已新建标签页：{title}"))
 
+    # 图片扩展名：其余一律按文件发送
+    IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
+
+    @classmethod
+    def _media_component(cls, path: str):
+        """图片走 Image，其它文件走 File——否则 PDF/zip 会被当图片发送而失败。"""
+        suffix = Path(path).suffix.lower()
+        if suffix in cls.IMAGE_SUFFIXES:
+            return Image.fromFileSystem(path)
+        return File(name=Path(path).name, file=path)
+
     # ================= 下载 =================
 
     async def download(self, event: AstrMessageEvent, url: str | None = None) -> None:
@@ -538,12 +567,12 @@ class CommandService:
             try:
                 await event.send(
                     event.chain_result(
-                        [Plain(r.message + "\n"), Image.fromFileSystem(r.path)]
+                        [Plain(r.message + "\n"), self._media_component(r.path)]
                     )
                 )
                 return
-            except Exception:
-                pass
+            except Exception as exc:
+                Health.record("下载回传", exc)
         await self._send(event, r.message)
 
     # ================= 收藏夹 =================
@@ -555,15 +584,27 @@ class CommandService:
             return
         rows = list(data.items())
 
-        # 优先渲染成图片（标题 + 网址）
+        # 超过 30 条分页，避免生成过高的长图（部分聊天平台显示异常）
+        per_page = 30
+        pages = [rows[i : i + per_page] for i in range(0, len(rows), per_page)]
+
         if self.renderer is not None:
             try:
-                path = self.renderer.render_list(
-                    "收藏夹", rows, footer=f"共 {len(rows)} 条收藏"
-                )
-                await event.send(event.image_result(str(path)))
+                images = []
+                for index, page_rows in enumerate(pages, 1):
+                    title = (
+                        "收藏夹"
+                        if len(pages) == 1
+                        else f"收藏夹（{index}/{len(pages)}）"
+                    )
+                    path = self.renderer.render_list(
+                        title, page_rows, footer=f"共 {len(rows)} 条收藏"
+                    )
+                    images.append(Image.fromFileSystem(str(path)))
+                await event.send(event.chain_result(images))
                 return
-            except Exception:
+            except Exception as exc:
+                Health.record("收藏夹渲染", exc)
                 logger.exception("收藏夹渲染图片失败，回退为文本")
 
         lines = [f"{i}. {k}: {v}" for i, (k, v) in enumerate(rows, 1)]
@@ -571,7 +612,7 @@ class CommandService:
 
     async def fav_add(self, event: AstrMessageEvent) -> None:
         raw = self.raw_args(event, "添加收藏", "收藏").strip()
-        parts = raw.split(maxsplit=1)
+        parts = split_pair(raw)
         if len(parts) < 2:
             await self._send(
                 event, "用法：/添加收藏 <名称> <网址>\n例如：/添加收藏 百度 https://baidu.com"
@@ -585,7 +626,7 @@ class CommandService:
 
     async def fav_update(self, event: AstrMessageEvent) -> None:
         raw = self.raw_args(event, "修改收藏", "改收藏").strip()
-        parts = raw.split(maxsplit=1)
+        parts = split_pair(raw)
         if len(parts) < 2:
             await self._send(event, "用法：/修改收藏 <名称> <新网址>")
             return
@@ -597,7 +638,7 @@ class CommandService:
 
     async def fav_rename(self, event: AstrMessageEvent) -> None:
         raw = self.raw_args(event, "命名收藏", "重命名收藏").strip()
-        parts = raw.split(maxsplit=1)
+        parts = split_pair(raw)
         if len(parts) < 2:
             await self._send(event, "用法：/命名收藏 <旧名> <新名>")
             return
@@ -608,7 +649,8 @@ class CommandService:
             await self._send(event, "重命名失败：旧名不存在或新名冲突")
 
     async def fav_del(self, event: AstrMessageEvent) -> None:
-        name = self.raw_args(event, "删除收藏", "取消收藏").strip()
+        parts = split_pair(self.raw_args(event, "删除收藏", "取消收藏"))
+        name = parts[0] if parts else ""
         if not name:
             await self._send(event, "用法：/删除收藏 <名称>")
             return
@@ -618,7 +660,8 @@ class CommandService:
             await self._send(event, f"{name} 不在收藏夹中")
 
     async def fav_open(self, event: AstrMessageEvent) -> None:
-        name = self.raw_args(event, "打开收藏").strip()
+        parts = split_pair(self.raw_args(event, "打开收藏"))
+        name = parts[0] if parts else ""
         if not name:
             await self._send(event, "用法：/打开收藏 <收藏名称>")
             return

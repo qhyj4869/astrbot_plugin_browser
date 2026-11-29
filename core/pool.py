@@ -216,8 +216,9 @@ class BrowserPool:
     def _proxy_arg(self) -> dict | None:
         """把配置里的代理字符串转成 Playwright 需要的字典。
 
-        配置项是字符串（如 http://127.0.0.1:7890），而 new_context 只接受
-        {"server": ...} 形式的对象，直接传字符串会抛 ValidationError。
+        配置项是字符串（如 http://127.0.0.1:7890 或 socks5://u:p@host:1080），
+        而 new_context 只接受 {"server": ...} 形式的对象，直接传字符串会抛
+        ValidationError；带认证的写法还需要拆出 username / password。
         """
         raw = self.config.get("proxy")
         if isinstance(raw, dict):
@@ -226,7 +227,26 @@ class BrowserPool:
         if not raw:
             return None
         server = str(raw).strip()
-        return {"server": server} if server else None
+        if not server:
+            return None
+
+        try:
+            from urllib.parse import unquote, urlsplit, urlunsplit
+
+            parts = urlsplit(server)
+            if parts.username:
+                host = parts.hostname or ""
+                if parts.port:
+                    host = f"{host}:{parts.port}"
+                proxy = {"server": urlunsplit((parts.scheme, host, parts.path, "", ""))}
+                proxy["username"] = unquote(parts.username)
+                if parts.password:
+                    proxy["password"] = unquote(parts.password)
+                return proxy
+        except Exception:
+            pass
+
+        return {"server": server}
 
     async def _new_context(self, key: str) -> BrowserContext:
         assert self._browser is not None

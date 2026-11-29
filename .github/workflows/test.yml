@@ -1,0 +1,30 @@
+name: regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright pillow psutil
+
+      - name: 安装 Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: 安装 AstrBot（仅用于 import）
+        run: pip install astrbot || echo "astrbot 安装失败，测试会因缺少依赖而跳过导入用例"
+
+      - name: 运行回归测试
+        run: python tests/regression.py

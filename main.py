@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from pathlib import Path
 
@@ -563,4 +564,50 @@ class BrowserPlugin(Star):
         """前进到下一页（与 browser_back 相对）。"""
         sess = await self._cmd._session(event)
         r = await self.actions.forward(sess)
+        return r.message
+
+    @filter.llm_tool(name="browser_wait")
+    async def tool_wait(self, event: AstrMessageEvent, selector: str = "", state: str = "load", timeout: int = 15):
+        """等待页面变化：等待某个元素出现，或等待页面进入指定加载状态。
+
+        Args:
+            selector(string): CSS 选择器，留空则等待页面加载状态
+            state(string): 加载状态，可选 load / domcontentloaded / networkidle
+            timeout(number): 最长等待秒数，默认 15
+        """
+        sess = await self._cmd._session(event)
+        r = await self.actions.wait_for(
+            sess, selector=selector or None, timeout=timeout, state=state or None
+        )
+        return r.message
+
+    @filter.llm_tool(name="browser_new_tab")
+    async def tool_new_tab(self, event: AstrMessageEvent, url: str = ""):
+        """新建标签页，可带网址并切换过去。
+
+        Args:
+            url(string): 要打开的网址，留空则开空白页
+        """
+        sess = await self._cmd._session(event)
+        target = None
+        if url:
+            target, err = self.actions.resolve_url(url)
+            if err or not target:
+                return err or "网址无效"
+        tab = await sess.new_tab(url=target)
+        try:
+            title = await asyncio.wait_for(tab.page.title(), 5)
+        except Exception:
+            title = tab.url
+        return f"已新建标签页：{title}"
+
+    @filter.llm_tool(name="browser_download")
+    async def tool_download(self, event: AstrMessageEvent, url: str):
+        """用浏览器上下文（带 cookies）下载文件并保存到服务器。
+
+        Args:
+            url(string): 文件网址（http/https）
+        """
+        sess = await self._cmd._session(event)
+        r = await self.actions.download_url(sess, url)
         return r.message

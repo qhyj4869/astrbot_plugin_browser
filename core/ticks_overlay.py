@@ -22,6 +22,9 @@ class TickOverlay:
     # -------------------- 交点半径 --------------------
     DOT_RADIUS: int = 1
 
+    # 合成缓存最多保留的张数，避免长期运行无限增长
+    CACHE_LIMIT = 100
+
     def __init__(self, data_dir: Path, resource_dir: Path):
         self.cache_dir = data_dir / "overlay_cache"
         self.resource_dir = Path(resource_dir)
@@ -145,10 +148,11 @@ class TickOverlay:
         combined.paste(background, (0, 0))
         combined.paste(overlay, (0, 0), overlay)
 
-        # 5. 保存到缓存
+        # 5. 保存到缓存并裁剪旧文件
         combined.save(cached_png, format="PNG")
 
-        # 6. 返回绝对路径
+        # 6. 裁剪缓存并返回绝对路径
+        self._prune_cache()
         return str(cached_png.resolve())
 
     def clear_cache(self):
@@ -161,3 +165,17 @@ class TickOverlay:
             except Exception:
                 pass
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def _prune_cache(self) -> None:
+        """只保留最近 CACHE_LIMIT 张合成图。"""
+        try:
+            files = sorted(
+                self.cache_dir.glob("*.png"), key=lambda p: p.stat().st_mtime
+            )
+            for old in files[: -self.CACHE_LIMIT]:
+                try:
+                    old.unlink()
+                except OSError:
+                    pass
+        except Exception:
+            pass
