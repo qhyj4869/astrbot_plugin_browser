@@ -1,0 +1,7 @@
+name: astrbot_plugin_browser
+display_name: 浏览器插件
+desc: 让 bot 操控真实浏览器（会话隔离、坐标/文字点击、表单、标签页、截图回传），并向大模型提供 16 个浏览工具
+help: /浏览器帮助 查看指令
+version: v2.1.0
+author: qhyj4869
+repo: https://github.com/qhyj4869/astrbot_plugin_browser

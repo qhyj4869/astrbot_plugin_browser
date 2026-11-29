@@ -1,0 +1,8 @@
+# 运行时依赖
+# playwright：浏览器驱动（内核固定放在
+#   data/plugin_data/astrbot_plugin_browser/browsers，通过 PLAYWRIGHT_BROWSERS_PATH 隔离）
+# pillow：截图刻度叠加与收藏夹图片渲染
+# psutil：内存过高时自动回收会话（缺失时该保护会静默失效）
+playwright
+pillow
+psutil

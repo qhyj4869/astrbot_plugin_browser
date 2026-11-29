@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+
+# 运行时产物
+/screenshot_cache/
+/overlay_cache/
+/render_cache/
+
+# 专有字体：不可再分发，切勿提交
+resource/msyh*.ttc
+resource/msyh*.ttf
+resource/msyhl*.ttc
+resource/kaiti_GB2312.ttf
+resource/*.[tT][tT][cC].bak
+
+# 浏览器内核（体积大且不可随仓库分发）
+browsers/

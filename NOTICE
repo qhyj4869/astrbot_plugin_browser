@@ -1,0 +1,26 @@
+astrbot_plugin_browser（修改版）第三方组件与版权声明
+========================================================
+
+一、上游项目
+  名称：astrbot_plugin_browser
+  作者：Zhalslar
+  仓库：https://github.com/Zhalslar/astrbot_plugin_browser
+  许可：MIT License，Copyright (c) 2025 Zhalslar
+  说明：本项目基于上述项目修改，原始 MIT 许可证全文见 LICENSE。
+
+二、内置字体
+  文件：resource/NotoSansSC-VF.ttf（Noto Sans SC，可变字体）
+  版权：Copyright 2014-2021 Adobe (http://www.adobe.com/)，
+        with Reserved Font Name 'Source'
+  许可：SIL Open Font License 1.1
+  全文：resource/OFL-NotoSansSC.txt
+  来源：https://github.com/google/fonts/tree/main/ofl/notosanssc
+
+三、运行依赖（不随本仓库分发）
+  Playwright（https://playwright.dev/）—— 浏览器驱动与内核需由使用者自行安装
+  Pillow（https://python-pillow.org/）
+  psutil（https://github.com/giampaolo/psutil）
+
+四、明确不包含
+  - Microsoft YaHei / 楷体_GB2312 等专有字体（不可再分发）
+  - 任何浏览器内核二进制

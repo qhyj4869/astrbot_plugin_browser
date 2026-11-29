@@ -1,0 +1,256 @@
+{
+    "browser_type": {
+        "description": "浏览器类型",
+        "type": "string",
+        "hint": "chromium 兼容性最好；firefox 更接近真实用户；webkit 占用低但兼容性差",
+        "options": [
+            "chromium",
+            "firefox",
+            "webkit"
+        ],
+        "default": "chromium"
+    },
+    "headless": {
+        "description": "无头模式",
+        "type": "bool",
+        "hint": "开启后在后台静默运行；关闭会弹出可见窗口，服务器上通常没有桌面，不建议关",
+        "default": true
+    },
+    "locale": {
+        "description": "页面语言",
+        "type": "string",
+        "hint": "影响网页显示语言与 Accept-Language，如 zh-CN",
+        "default": "zh-CN"
+    },
+    "user_agent": {
+        "description": "自定义 User-Agent",
+        "type": "string",
+        "hint": "留空使用浏览器默认值；个别站点需要特定 UA 才能正常显示",
+        "default": ""
+    },
+    "proxy": {
+        "description": "HTTP 代理",
+        "type": "string",
+        "hint": "形如 http://127.0.0.1:7890，留空为直连",
+        "default": ""
+    },
+    "viewport_size": {
+        "description": "视口尺寸",
+        "type": "object",
+        "hint": "决定截图的宽高（像素）",
+        "items": {
+            "width": {
+                "description": "宽度",
+                "type": "int",
+                "hint": "截图宽度，默认 1920",
+                "default": 1920
+            },
+            "height": {
+                "description": "高度",
+                "type": "int",
+                "hint": "截图高度，默认 1400",
+                "default": 1400
+            }
+        }
+    },
+    "zoom_factor": {
+        "description": "默认缩放",
+        "type": "float",
+        "hint": "页面初始缩放比例，1.0 表示 100%",
+        "slider": {
+            "min": 0.1,
+            "max": 5,
+            "step": 0.1
+        },
+        "default": 1.0
+    },
+    "timeout": {
+        "description": "访问超时（秒）",
+        "type": "int",
+        "hint": "网页多久无响应就放弃加载，范围 1~60",
+        "slider": {
+            "min": 1,
+            "max": 60,
+            "step": 1
+        },
+        "default": 30
+    },
+    "page_wait": {
+        "description": "页面加载等待（秒）",
+        "type": "int",
+        "hint": "导航后最多等页面多久再截图；站点很慢时调大，0 表示不等直接截",
+        "slider": {
+            "min": 0,
+            "max": 60,
+            "step": 1
+        },
+        "default": 12
+    },
+    "default_url": {
+        "description": "默认首页",
+        "type": "string",
+        "hint": "发送 /访问首页 时打开的网址",
+        "default": "https://www.baidu.com"
+    },
+    "default_search_engine": {
+        "description": "默认搜索引擎",
+        "type": "string",
+        "hint": "取自收藏夹中的搜索模板，可先用 /看收藏夹 查看有哪些",
+        "options": [
+            "必应搜索",
+            "谷歌搜索",
+            "百度搜索",
+            "B站搜索",
+            "抖音搜索",
+            "github搜索"
+        ],
+        "default": "必应搜索"
+    },
+    "banned_words": {
+        "description": "违禁词",
+        "type": "list",
+        "hint": "搜索词、网址、输入文本命中任意一个词就会被拦截",
+        "default": [
+            "pornhub",
+            "色情",
+            "成人",
+            "赌博",
+            "暴力",
+            "政治",
+            "反动",
+            "恐怖",
+            "谣言",
+            "诈骗",
+            "病毒"
+        ]
+    },
+    "allow_file_url": {
+        "description": "允许访问 file:// 本地文件",
+        "type": "bool",
+        "hint": "默认关闭。开启后群聊里任何人发 /访问 file:///... 都能读取宿主机的本地文件，存在泄露风险，仅在完全信任使用者的环境打开",
+        "default": false
+    },
+    "screenshot_format": {
+        "description": "截图格式",
+        "type": "string",
+        "hint": "auto 自动选择：文字页面用无损 PNG（更清晰，体积往往更小），图片页面过大时自动改用 JPEG",
+        "options": [
+            "auto",
+            "png",
+            "jpeg"
+        ],
+        "default": "auto"
+    },
+    "screenshot_quality": {
+        "description": "JPEG 质量",
+        "type": "int",
+        "hint": "仅在 JPEG 格式下生效，越高越清晰、体积越大，建议 85 左右",
+        "slider": {
+            "min": 0,
+            "max": 100,
+            "step": 1
+        },
+        "default": 85
+    },
+    "enable_overlay": {
+        "description": "截图叠加刻度",
+        "type": "bool",
+        "hint": "在截图上画出坐标尺，方便照着读数用 /点击 X Y 定位",
+        "default": true
+    },
+    "screenshot_ttl": {
+        "description": "截图保留（秒）",
+        "type": "int",
+        "hint": "超过这个时间的截图文件会被自动清理",
+        "slider": {
+            "min": 60,
+            "max": 3600,
+            "step": 60
+        },
+        "default": 300
+    },
+    "hidden_wait": {
+        "description": "入场动画等待（秒）",
+        "type": "int",
+        "hint": "少数站点会先用遮罩挡住整页、稍后才淡入；这里设置最多等多久，0 表示不等待",
+        "slider": {
+            "min": 0,
+            "max": 60,
+            "step": 5
+        },
+        "default": 5
+    },
+    "max_sessions": {
+        "description": "最大并发会话",
+        "type": "int",
+        "hint": "每个群聊/私聊各占一个会话，超出时回收最久未用的（登录状态会保留）",
+        "slider": {
+            "min": 1,
+            "max": 20,
+            "step": 1
+        },
+        "default": 3
+    },
+    "max_pages": {
+        "description": "单会话标签页上限",
+        "type": "int",
+        "hint": "超出时自动关闭最久未活跃的那个标签页，请按机器性能设置",
+        "slider": {
+            "min": 1,
+            "max": 20,
+            "step": 1
+        },
+        "default": 5
+    },
+    "supervisor": {
+        "description": "资源监控",
+        "type": "object",
+        "hint": "自动回收闲置会话、休眠标签页，控制内存占用",
+        "items": {
+            "session_idle_timeout": {
+                "description": "会话闲置回收（秒）",
+                "type": "int",
+                "hint": "整个会话这么久没有操作就关闭其浏览器，登录状态已保存",
+                "slider": {
+                    "min": 60,
+                    "max": 7200,
+                    "step": 60
+                },
+                "default": 900
+            },
+            "tab_sleep_timeout": {
+                "description": "标签页休眠（秒）",
+                "type": "int",
+                "hint": "非当前标签页闲置这么久后暂停视频与动画，降低内存占用",
+                "slider": {
+                    "min": 30,
+                    "max": 1800,
+                    "step": 30
+                },
+                "default": 120
+            },
+            "max_memory_percent": {
+                "description": "内存阈值（%）",
+                "type": "int",
+                "hint": "系统内存占用超过这个值时，回收最旧的会话",
+                "slider": {
+                    "min": 50,
+                    "max": 100,
+                    "step": 1
+                },
+                "default": 92
+            },
+            "monitor_interval": {
+                "description": "检查间隔（秒）",
+                "type": "float",
+                "hint": "后台维护循环的运行周期",
+                "slider": {
+                    "min": 5,
+                    "max": 120,
+                    "step": 5
+                },
+                "default": 15.0
+            }
+        }
+    }
+}
