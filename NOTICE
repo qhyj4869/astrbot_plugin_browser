@@ -5,8 +5,11 @@ astrbot_plugin_browser（修改版）第三方组件与版权声明
   名称：astrbot_plugin_browser
   作者：Zhalslar
   仓库：https://github.com/Zhalslar/astrbot_plugin_browser
+        （原地址已失效：作者 GitHub 账号已注销，该 URL 与 users/Zhalslar 均返回 404）
   许可：MIT License，Copyright (c) 2025 Zhalslar
   说明：本项目基于上述项目修改，原始 MIT 许可证全文见 LICENSE。
+        MIT 授权不可撤销，原作者注销账号不影响本衍生项目的继续分发；
+        但保留其版权声明是 MIT 的强制要求，不得删除。
 
 二、内置字体
   文件：resource/NotoSansSC-VF.ttf（Noto Sans SC，可变字体）
